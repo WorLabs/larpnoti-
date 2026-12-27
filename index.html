@@ -1,1 +1,584 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <!-- Responsive viewport & iOS Home Screen Web App meta tags -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="VaultPay Demo">
+    <meta name="theme-color" content="#09090b">
+    <title>VaultPay — Hourly Deposit Wallet</title>
 
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                        }
+                    },
+                    animation: {
+                        'slide-down': 'slideDown 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'slide-up': 'slideUp 0.25s ease-in forwards',
+                        'fade-in': 'fadeIn 0.4s ease-out forwards',
+                        'pulse-soft': 'pulseSoft 2.5s ease-in-out infinite',
+                        'balance-pop': 'balancePop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                    },
+                    keyframes: {
+                        slideDown: {
+                            '0%': { transform: 'translate(-50%, -120%)', opacity: '0' },
+                            '100%': { transform: 'translate(-50%, 0)', opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translate(-50%, 0)', opacity: '1' },
+                            '100%': { transform: 'translate(-50%, -120%)', opacity: '0' },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(8px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        pulseSoft: {
+                            '0%, 100%': { opacity: '1' },
+                            '50%': { opacity: '0.45' },
+                        },
+                        balancePop: {
+                            '0%': { transform: 'scale(1)' },
+                            '40%': { transform: 'scale(1.06)', color: '#34d399' },
+                            '100%': { transform: 'scale(1)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom subtle scrollbar for transaction list */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 9999px;
+        }
+        /* Smooth safe-area padding for iOS notch / Dynamic Island */
+        body {
+            padding-top: max(1rem, env(safe-area-inset-top));
+            padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen flex flex-col items-center selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- In-App Notification Toast Banner -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md pointer-events-none hidden">
+        <div id="toast-card" class="pointer-events-auto bg-zinc-900/95 backdrop-blur-xl border border-emerald-500/40 shadow-2xl shadow-emerald-950/50 rounded-2xl p-4 flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                    <p id="toast-title" class="text-sm font-semibold text-white truncate">Deposit Received</p>
+                    <span class="text-[11px] text-emerald-400 font-medium shrink-0">Just now</span>
+                </div>
+                <p id="toast-body" class="text-sm text-zinc-300 mt-0.5 leading-snug">$2,000.00 has been added to your balance.</p>
+            </div>
+            <button onclick="hideToast()" aria-label="Dismiss notification" class="text-zinc-500 hover:text-zinc-200 p-1 -mr-1 -mt-1 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Mobile-Friendly Dashboard Container -->
+    <main class="w-full max-w-md px-4 flex-1 flex flex-col gap-5">
+
+        <!-- Header Bar -->
+        <header class="flex items-center justify-between pt-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <svg class="w-5 h-5 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold tracking-tight text-white leading-none">VaultPay</h1>
+                    <p class="text-[11px] text-zinc-500 font-medium mt-0.5">Simulated Wallet</p>
+                </div>
+            </div>
+
+            <!-- Toggleable Web Notifications Button -->
+            <button id="notif-btn" onclick="toggleNotifications()" class="flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold border transition-all active:scale-95 bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-emerald-500/50 hover:text-emerald-300">
+                <span id="notif-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+                <svg id="notif-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
+                </svg>
+                <span id="notif-label">Enable Alerts</span>
+            </button>
+        </header>
+
+        <!-- Primary Balance Card -->
+        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-zinc-900 via-zinc-900 to-emerald-950/50 border border-zinc-800/80 p-6 shadow-2xl">
+            <!-- Subtle decorative emerald glow -->
+            <div class="absolute -top-16 -right-16 w-44 h-44 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="relative z-10">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-medium uppercase tracking-wider text-zinc-400">Current Balance</p>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-400">
+                        <span id="status-indicator" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-soft"></span>
+                        <span id="status-text">Active</span>
+                    </span>
+                </div>
+
+                <!-- Balance Display -->
+                <div class="mt-3 flex items-baseline gap-1">
+                    <span id="balance-display" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white tabular-nums transition-colors">$0.00</span>
+                </div>
+
+                <!-- Next Deposit Cycle Preview -->
+                <div class="mt-5 pt-4 border-t border-zinc-800/80 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] text-zinc-500 font-medium">Next Scheduled Deposit</p>
+                        <p id="next-amount-display" class="text-sm font-bold text-emerald-400 mt-0.5 tabular-nums">+$2,000.00</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[11px] text-zinc-500 font-medium">Next Alert In</p>
+                        <p id="countdown-display" class="text-lg font-bold text-white mt-0.5 tabular-nums tracking-wide">60:00</p>
+                    </div>
+                </div>
+
+                <!-- Smooth Hourly Progress Bar -->
+                <div class="mt-3 w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full transition-all duration-1000 ease-linear" style="width: 0%;"></div>
+                </div>
+
+                <!-- Cycle Steps Pill Indicator -->
+                <div class="mt-4 flex items-center justify-between gap-1.5">
+                    <span class="text-[10px] text-zinc-500 font-medium mr-1">Cycle:</span>
+                    <div id="cycle-pills" class="flex-1 grid grid-cols-4 gap-1.5">
+                        <!-- Generated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Action Controls -->
+        <section class="grid grid-cols-3 gap-2.5">
+            <!-- Start / Pause Button -->
+            <button id="toggle-timer-btn" onclick="toggleTimer()" class="flex flex-col items-center justify-center gap-1.5 py-3.5 px-2 rounded-2xl bg-zinc-900 border border-zinc-800 hover:border-zinc-700 active:scale-95 transition-all">
+                <svg id="timer-icon-pause" class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5"/>
+                </svg>
+                <svg id="timer-icon-play" class="w-5 h-5 text-emerald-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
+                </svg>
+                <span id="toggle-timer-label" class="text-xs font-semibold text-zinc-200">Pause</span>
+            </button>
+
+            <!-- Test Deposit Now Button -->
+            <button onclick="triggerDeposit(true)" class="flex flex-col items-center justify-center gap-1.5 py-3.5 px-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 transition-all shadow-lg shadow-emerald-500/20">
+                <svg class="w-5 h-5 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+                </svg>
+                <span class="text-xs font-bold text-zinc-950">Test Deposit</span>
+            </button>
+
+            <!-- Reset Button -->
+            <button onclick="resetApp()" class="flex flex-col items-center justify-center gap-1.5 py-3.5 px-2 rounded-2xl bg-zinc-900 border border-zinc-800 hover:border-red-500/40 active:scale-95 transition-all">
+                <svg class="w-5 h-5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                </svg>
+                <span class="text-xs font-semibold text-zinc-200">Reset</span>
+            </button>
+        </section>
+
+        <!-- Recent Deposits Log -->
+        <section class="flex-1 flex flex-col min-h-[180px] rounded-3xl bg-zinc-900/70 border border-zinc-800/80 p-5">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-bold text-white">Recent Deposits</h2>
+                <span id="deposit-count" class="text-[11px] font-medium text-zinc-500 bg-zinc-800/80 px-2.5 py-0.5 rounded-full">0 deposits</span>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="flex-1 flex flex-col items-center justify-center py-6 text-center">
+                <div class="w-11 h-11 rounded-2xl bg-zinc-800/80 flex items-center justify-center mb-2.5">
+                    <svg class="w-5 h-5 text-zinc-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+                <p class="text-xs font-medium text-zinc-400">No deposits recorded yet</p>
+                <p class="text-[11px] text-zinc-500 mt-1">Tap <span class="text-emerald-400 font-semibold">Test Deposit</span> to preview right now.</p>
+            </div>
+
+            <!-- Scrollable List of Deposits -->
+            <ul id="deposits-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1 hidden"></ul>
+        </section>
+
+        <!-- Clear Disclaimer Footer / Info Card -->
+        <footer class="rounded-2xl bg-zinc-900/50 border border-zinc-800/60 p-3.5 flex items-start gap-2.5">
+            <svg class="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>
+            </svg>
+            <p class="text-[11px] text-zinc-400 leading-relaxed">
+                <strong class="text-zinc-300 font-semibold">Simulated Demo Balance:</strong> No real money is moved. In a plain HTML page, browser notifications only fire while this page stays open—background hourly pushes on iOS require a deployed PWA with a Service Worker and server push.
+            </p>
+        </footer>
+
+    </main>
+
+    <script>
+        // Exact deposit cycle requested (in USD)
+        const DEPOSIT_CYCLE = [2000, 150, 3450, 780];
+        const HOUR_IN_SECONDS = 3600; // 3,600,000 ms
+
+        // App State
+        let balance = 0;
+        let cycleIndex = 0;
+        let secondsRemaining = HOUR_IN_SECONDS;
+        let isRunning = true;
+        let notificationsEnabled = false;
+        let deposits = [];
+        let timerInterval = null;
+        let toastTimeout = null;
+
+        // DOM References
+        const balanceEl = document.getElementById('balance-display');
+        const nextAmountEl = document.getElementById('next-amount-display');
+        const countdownEl = document.getElementById('countdown-display');
+        const progressBarEl = document.getElementById('progress-bar');
+        const cyclePillsEl = document.getElementById('cycle-pills');
+        const statusIndicatorEl = document.getElementById('status-indicator');
+        const statusTextEl = document.getElementById('status-text');
+        const toggleTimerLabelEl = document.getElementById('toggle-timer-label');
+        const iconPauseEl = document.getElementById('timer-icon-pause');
+        const iconPlayEl = document.getElementById('timer-icon-play');
+        const depositCountEl = document.getElementById('deposit-count');
+        const emptyStateEl = document.getElementById('empty-state');
+        const depositsListEl = document.getElementById('deposits-list');
+        const notifBtnEl = document.getElementById('notif-btn');
+        const notifDotEl = document.getElementById('notif-dot');
+        const notifLabelEl = document.getElementById('notif-label');
+        const toastContainerEl = document.getElementById('toast-container');
+        const toastCardEl = document.getElementById('toast-card');
+        const toastTitleEl = document.getElementById('toast-title');
+        const toastBodyEl = document.getElementById('toast-body');
+
+        // Format currency cleanly (e.g., $2,000.00)
+        function formatUSD(amount) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(amount);
+        }
+
+        // Format compact pill label (e.g., $2k, $150)
+        function formatPill(amount) {
+            return '$' + amount.toLocaleString('en-US');
+        }
+
+        // Format seconds into MM:SS
+        function formatCountdown(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // Format timestamp for the Recent Deposits list
+        function formatTime(date) {
+            return date.toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+
+        // Render the 4 cycle step pills highlighting the upcoming amount
+        function renderCyclePills() {
+            cyclePillsEl.innerHTML = DEPOSIT_CYCLE.map((amt, idx) => {
+                const isActive = idx === cycleIndex;
+                return `
+                    <div class="text-center py-1 px-1 rounded-lg text-[10px] font-semibold transition-all tabular-nums ${
+                        isActive
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            : 'bg-zinc-800/60 text-zinc-500 border border-transparent'
+                    }">
+                        ${formatPill(amt)}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Update UI elements to reflect current state
+        function updateUI() {
+            balanceEl.textContent = formatUSD(balance);
+            nextAmountEl.textContent = '+' + formatUSD(DEPOSIT_CYCLE[cycleIndex]);
+            countdownEl.textContent = formatCountdown(secondsRemaining);
+
+            const progressPercent = ((HOUR_IN_SECONDS - secondsRemaining) / HOUR_IN_SECONDS) * 100;
+            progressBarEl.style.width = `${progressPercent}%`;
+
+            renderCyclePills();
+
+            // Timer running / paused UI
+            if (isRunning) {
+                statusIndicatorEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-soft';
+                statusTextEl.textContent = 'Active';
+                toggleTimerLabelEl.textContent = 'Pause';
+                iconPauseEl.classList.remove('hidden');
+                iconPlayEl.classList.add('hidden');
+            } else {
+                statusIndicatorEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+                statusTextEl.textContent = 'Paused';
+                toggleTimerLabelEl.textContent = 'Start';
+                iconPauseEl.classList.add('hidden');
+                iconPlayEl.classList.remove('hidden');
+            }
+
+            // Recent Deposits count & list visibility
+            depositCountEl.textContent = `${deposits.length} ${deposits.length === 1 ? 'deposit' : 'deposits'}`;
+            if (deposits.length === 0) {
+                emptyStateEl.classList.remove('hidden');
+                depositsListEl.classList.add('hidden');
+            } else {
+                emptyStateEl.classList.add('hidden');
+                depositsListEl.classList.remove('hidden');
+            }
+        }
+
+        // Trigger the next deposit in the 4-amount cycle
+        function triggerDeposit(isManualTest = false) {
+            const amount = DEPOSIT_CYCLE[cycleIndex];
+            const formatted = formatUSD(amount);
+            const now = new Date();
+
+            // Update balance & advance cycle
+            balance += amount;
+            cycleIndex = (cycleIndex + 1) % DEPOSIT_CYCLE.length;
+
+            // Reset hourly countdown back to 60:00
+            secondsRemaining = HOUR_IN_SECONDS;
+
+            // Log deposit at the top of the list
+            const entry = {
+                id: Date.now(),
+                amount: amount,
+                formatted: formatted,
+                time: formatTime(now),
+                label: isManualTest ? 'Manual Test Deposit' : 'Hourly Auto Deposit'
+            };
+            deposits.unshift(entry);
+            prependDepositItem(entry);
+
+            // Animate balance pop
+            balanceEl.classList.remove('animate-balance-pop');
+            void balanceEl.offsetWidth; // force reflow
+            balanceEl.classList.add('animate-balance-pop');
+
+            updateUI();
+
+            // Show in-app toast banner
+            const message = `${formatted} has been added to your balance.`;
+            showToast('Deposit Received', message);
+
+            // Fire browser notification if permitted & enabled
+            sendBrowserNotification('Deposit Received', message);
+        }
+
+        // Render a single deposit row with smooth entrance animation
+        function prependDepositItem(entry) {
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between p-3 rounded-2xl bg-zinc-950/70 border border-zinc-800/80 animate-fade-in';
+            li.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5L12 21m0 0l-7.5-7.5M12 21V3"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-zinc-100">${entry.label}</p>
+                        <p class="text-[11px] text-zinc-500 mt-0.5">${entry.time}</p>
+                    </div>
+                </div>
+                <span class="text-sm font-bold text-emerald-400 tabular-nums">+${entry.formatted}</span>
+            `;
+            depositsListEl.prepend(li);
+        }
+
+        // Show in-app toast banner
+        function showToast(title, body) {
+            toastTitleEl.textContent = title;
+            toastBodyEl.textContent = body;
+
+            clearTimeout(toastTimeout);
+            toastContainerEl.classList.remove('hidden');
+            toastCardEl.classList.remove('animate-slide-up');
+            toastCardEl.classList.add('animate-slide-down');
+
+            toastTimeout = setTimeout(() => {
+                hideToast();
+            }, 4500);
+        }
+
+        // Dismiss in-app toast banner
+        function hideToast() {
+            clearTimeout(toastTimeout);
+            toastCardEl.classList.remove('animate-slide-down');
+            toastCardEl.classList.add('animate-slide-up');
+            setTimeout(() => {
+                toastContainerEl.classList.add('hidden');
+            }, 250);
+        }
+
+        // Update the Notification toggle button appearance
+        function updateNotificationButton() {
+            if (!('Notification' in window)) {
+                notifDotEl.className = 'w-2 h-2 rounded-full bg-zinc-600';
+                notifLabelEl.textContent = 'Not Supported';
+                notifBtnEl.className = 'flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold border transition-all bg-zinc-900 border-zinc-800 text-zinc-500 cursor-not-allowed';
+                return;
+            }
+
+            if (notificationsEnabled && Notification.permission === 'granted') {
+                notifDotEl.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                notifLabelEl.textContent = 'Alerts On';
+                notifBtnEl.className = 'flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold border transition-all active:scale-95 bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+            } else if (Notification.permission === 'denied') {
+                notifDotEl.className = 'w-2 h-2 rounded-full bg-red-400';
+                notifLabelEl.textContent = 'Blocked';
+                notifBtnEl.className = 'flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold border transition-all active:scale-95 bg-zinc-900 border-red-500/30 text-red-300';
+            } else {
+                notifDotEl.className = 'w-2 h-2 rounded-full bg-zinc-500';
+                notifLabelEl.textContent = 'Enable Alerts';
+                notifBtnEl.className = 'flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold border transition-all active:scale-95 bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-emerald-500/50 hover:text-emerald-300';
+            }
+        }
+
+        // Toggle browser notifications using the standard Web Notification API
+        async function toggleNotifications() {
+            if (!('Notification' in window)) {
+                showToast('Not Supported', 'Your browser does not support Web Notifications. In-app alerts will still work.');
+                return;
+            }
+
+            if (notificationsEnabled && Notification.permission === 'granted') {
+                notificationsEnabled = false;
+                updateNotificationButton();
+                showToast('Alerts Paused', 'Browser notifications are turned off. In-app banners will still appear.');
+                return;
+            }
+
+            if (Notification.permission === 'granted') {
+                notificationsEnabled = true;
+                updateNotificationButton();
+                showToast('Alerts Enabled', 'You will receive a notification every time a deposit hits.');
+                return;
+            }
+
+            if (Notification.permission === 'denied') {
+                showToast('Notifications Blocked', 'Please enable notifications for this site in your browser settings.');
+                return;
+            }
+
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission === 'granted') {
+                    notificationsEnabled = true;
+                    showToast('Alerts Enabled', 'Browser notifications are now active for hourly deposits.');
+                    sendBrowserNotification('VaultPay Alerts Enabled', 'You will be notified every hour when a deposit is added.');
+                } else {
+                    notificationsEnabled = false;
+                    showToast('Permission Declined', 'No problem—you will still see in-app toast banners.');
+                }
+            } catch (err) {
+                console.error('Notification permission error:', err);
+            }
+            updateNotificationButton();
+        }
+
+        // Fire standard Web Notification API alert
+        function sendBrowserNotification(title, body) {
+            if (!notificationsEnabled || !('Notification' in window) || Notification.permission !== 'granted') {
+                return;
+            }
+            try {
+                new Notification(title, {
+                    body: body,
+                    tag: 'vaultpay-deposit',
+                    renotify: true
+                });
+            } catch (err) {
+                // Some mobile browsers require ServiceWorkerRegistration.showNotification()
+                console.warn('Direct Notification API call unavailable in this context:', err);
+            }
+        }
+
+        // Start / Pause the hourly countdown timer
+        function toggleTimer() {
+            isRunning = !isRunning;
+            updateUI();
+        }
+
+        // Reset balance, history, cycle, and timer
+        function resetApp() {
+            balance = 0;
+            cycleIndex = 0;
+            secondsRemaining = HOUR_IN_SECONDS;
+            deposits = [];
+            depositsListEl.innerHTML = '';
+            updateUI();
+            showToast('Wallet Reset', 'Balance reset to $0.00 and hourly timer restarted.');
+        }
+
+        // 1-second tick loop driving the 1-hour (3,600,000 ms) deposit schedule
+        function startTicker() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!isRunning) return;
+
+                secondsRemaining -= 1;
+                if (secondsRemaining <= 0) {
+                    triggerDeposit(false);
+                } else {
+                    updateUI();
+                }
+            }, 1000);
+        }
+
+        // Initialize app on load
+        window.addEventListener('DOMContentLoaded', () => {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                notificationsEnabled = true;
+            }
+            updateNotificationButton();
+            updateUI();
+            startTicker();
+        });
+    </script>
+</body>
+</html>
